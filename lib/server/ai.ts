@@ -5,9 +5,16 @@ import { env } from "./db"
 
 const resultSchema = z.object({
   priority: z.enum(priorities),
-  reason: z.string().trim().min(12).max(400),
-  opener: z.string().trim().min(12).max(500),
+  reason: z.string().trim().min(1),
+  opener: z.string().trim().min(1),
 })
+
+function shorten(text: string, limit: number) {
+  if (text.length <= limit) return text
+  const excerpt = text.slice(0, limit - 1)
+  const space = excerpt.lastIndexOf(" ")
+  return `${space > 0 ? excerpt.slice(0, space) : excerpt}…`
+}
 
 function prepareGoal(lead: LeadInput) {
   const knownContacts = [lead.email, lead.company, ...lead.name.split(/\s+/)]
@@ -80,5 +87,9 @@ export async function evaluateLead(lead: LeadInput) {
   const result = resultSchema.parse(JSON.parse(data.choices?.[0]?.message?.content ?? "null"))
   const firstSentence = new Intl.Segmenter("lv", { granularity: "sentence" }).segment(result.reason)
     [Symbol.iterator]().next().value?.segment.trim()
-  return { ...result, reason: firstSentence || result.reason }
+  return {
+    priority: result.priority,
+    reason: shorten(firstSentence || result.reason, 400),
+    opener: shorten(result.opener, 500),
+  }
 }
